@@ -35,7 +35,7 @@ so they are indications, not benchmarks.
   (30 fps limit, 7 min) and 19.0-19.8 GB (60 fps limit), cap 29-31 GB.
 - Pipelines made as they are drawn under 64 GB of RAM. Before (VODKA v0.5.5,
   all pipelines at start): 69 GB committed and the PC ran out of memory.
-- larp's DLSS model (preset M) by default; VODKA's K is one click away.
+- DLSS model: K by default (see below); larp's M is one click away.
 - Liberty's keys in the engine's own `bindings.ini` format
   (`launcher/controls/liberty-bindings.ini`). The earlier `controls.ini`
   layout was never read by VODKA.
@@ -69,16 +69,15 @@ own build did not in 2 runs. DRED: no page fault, no failing command list.
 
 - DLSS model K is the default again (M one click away): its 99th percentile
   frame time was lower in these runs (37-42 ms against 41-51 ms).
-- Keyboard layout: larp's Classic PC layout (Space jump, B melee, X / left
-  mouse attack, F get in, Shift sprint, Ctrl crouch), which suits the title's
-  Default pad scheme; VODKA's default layout assumes the other scheme, so
-  Shift jumped and Space did melee. One addition: Esc, Back in menus, also
-  opens the game menu in the world.
+- Keyboard layout: the original Liberty engine's (Shift sprint, E interact,
+  Space / X jump and melee, F get in, R reload, Q cover, Ctrl crouch, P game
+  menu), in the engine's bindings.ini format. One addition: Esc, Back in menus,
+  also opens the game menu in the world. The role of a press is fixed when Esc
+  goes down, so the menu it opens is not closed again by the same press.
 - Fit to screen (on by default): on a screen that is not 16:9 the launcher sets
   `LARP_RESOLUTION` to a size of the screen's shape, widths up to 1920 (1920x1200
-  on 16:10), which starts the engine's aspect patches. Not yet tried in game. The role of a press is fixed when Esc goes
-  down, so the menu it opens is not closed again by the same press. Not yet
-  tried by hand.
+  on 16:10), which starts the engine's aspect patches. Tried once in game: the
+  engine took 1920x1200 and rendered 1280x800 at DLSS quality.
 - Electron launcher (`launcher-app/`): game folder and executable picking,
   hardware detection and recommended settings, the memory cap, shader and
   pipeline preparation (`liberty prepare-shaders`), save backups, developer

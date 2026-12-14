@@ -61,10 +61,10 @@ the city (2 runs, both lost the GPU).
 - **Pipelines made as they are drawn** on PCs under 64 GB of RAM.
 - **DLSS mode names work** ("quality", "balanced"...), where VODKA silently
   rendered at the performance size.
-- **larp's Classic PC keyboard layout** for the title's Default pad scheme:
-  Space jumps, B is melee, X or left mouse attacks, F gets in, Shift sprints,
-  Ctrl crouches. Esc is Back in menus and the game menu in the world (P always
-  opens the game menu). Hold Alt or R and move the mouse for the right stick
+- **Liberty's keyboard layout** from the original Liberty engine: Shift
+  sprints, E interacts, Space and X jump and melee, F gets in, R reloads, Q
+  covers, Ctrl crouches, P opens the game menu. Esc is Back in menus and opens
+  the game menu in the world. Hold Alt and move the mouse for the right stick
   (lockpicking, hotwiring).
 - **Fills 16:10 and 21:9 screens.** The launcher asks for an output size with
   the screen's shape (1920x1200 on a 16:10 screen), which starts the engine's
