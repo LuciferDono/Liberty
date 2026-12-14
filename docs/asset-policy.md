@@ -25,31 +25,30 @@ In any form (files, string literals, fixtures, snapshots, docs):
 
 ## The one exception
 
-`crates/liberty-formats/src/bcpack-tables.bin` (about 78 KB): the constant
+`crates/larp-formats/src/bcpack-tables.bin` (about 78 KB): the constant
 tables of the BCPack format (entropy models, index rank tables, control
 codes, per-format dictionaries). A BCPack stream cannot be decoded without
 exactly these tables and they cannot be derived, so they ship with Liberty
 by the project owner's decision (2026-11-23), entered as an exception in
-`xtask/src/policy.rs`. They are part of the format, not our work, and the
+`scripts/policy-check.sh`. They are part of the format, not our work, and the
 repository's licence does not cover them. Nothing else of this kind is
 accepted.
 
 ## Where data lives
 
-Outside the repository, configured in `liberty.toml`: `game_dir` (the
-user's dump), `test_titles`, and `cache_dir` for everything derived
-(default `%LOCALAPPDATA%\Liberty\cache`).
+Outside the repository: the user's dump wherever the user keeps it (chosen
+in the launcher), and everything derived under `%LOCALAPPDATA%\Liberty`
+(cache, data, logs).
 
 ## Enforcement
 
-1. `.gitignore` keeps common data types out of `git status`.
-2. `cargo xtask policy` (run by the pre-commit hook; install with
-   `cargo xtask install-hooks`) is an allowlist: files must have an allowed
-   type, be under 512 KiB, contain no binary data or known binary
-   signatures, and hold no long hex/base64 runs. Exceptions need an entry
-   with a reason in `xtask/src/policy.rs`.
-3. At runtime, everything that writes derived data calls
-   `liberty_core::ensure_outside_repo`.
+1. `.gitignore` keeps common data types and `shaders/` out of `git status`.
+2. `scripts/policy-check.sh` checks every tracked file before a commit or a
+   push: no `shaders/` paths, no shader, executable, archive or game data
+   types, no game names or personal paths. Exceptions need an entry with a
+   reason in the script.
+3. At runtime the engine refuses to write derived data inside the source
+   tree (`.larp-root` marks it).
 4. Tests that need real files take their paths from environment variables
    and skip when unset. They assert on properties, never on snapshots.
 

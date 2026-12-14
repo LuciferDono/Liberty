@@ -1,0 +1,52 @@
+{
+  "name": "liberty-launcher",
+  "version": "1.0.0",
+  "description": "Launcher for the Liberty engine",
+  "main": "main.js",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke",
+    "test": "node --test test/core.test.js test/sys.test.js",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "org.liberty.launcher",
+    "productName": "Liberty Launcher",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**",
+      "lib/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/run-capped.ps1",
+        "to": "run-capped.ps1"
+      },
+      {
+        "from": "../launcher/controls/liberty-bindings.ini",
+        "to": "controls/liberty-bindings.ini"
+      }
+    ],
+    "win": {
+      "target": "portable",
+      "artifactName": "Liberty Launcher.exe",
+      "icon": "build/icon.png",
+      "signExecutable": false
+    },
+    "portable": {
+      "artifactName": "Liberty Launcher.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

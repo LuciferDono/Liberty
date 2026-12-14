@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liberty</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB347"/><stop offset="1" stop-color="#F0687A"/></linearGradient>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-gfx" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-shader" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="i-pc" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></symbol>
+    <symbol id="i-dev" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-no" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </defs>
+</svg>
+
+<div class="backdrop" aria-hidden="true"></div>
+<div class="shell">
+  <aside class="nav">
+    <div class="brand">
+      <img class="sunmark" src="logo.png" alt="" width="34" height="34">
+      <span class="wordmark">Liberty</span>
+    </div>
+    <nav id="nav" aria-label="Pages">
+      <button class="navitem" data-page="play"><svg class="ico"><use href="#i-play"/></svg><span>Play</span></button>
+      <button class="navitem" data-page="graphics"><svg class="ico"><use href="#i-gfx"/></svg><span>Graphics</span></button>
+      <button class="navitem" data-page="shaders"><svg class="ico"><use href="#i-shader"/></svg><span>Shaders</span></button>
+      <button class="navitem" data-page="controls"><svg class="ico"><use href="#i-keys"/></svg><span>Controls</span></button>
+      <button class="navitem" data-page="saves"><svg class="ico"><use href="#i-save"/></svg><span>Saves</span></button>
+      <button class="navitem" data-page="system"><svg class="ico"><use href="#i-pc"/></svg><span>System</span></button>
+      <button class="navitem" data-page="dev" id="nav-dev" hidden><svg class="ico"><use href="#i-dev"/></svg><span>Dev</span></button>
+    </nav>
+    <div class="navfoot" id="navfoot"></div>
+  </aside>
+
+  <main class="content">
+    <section class="page" id="page-play" aria-labelledby="t-play">
+      <h1 id="t-play">Play</h1>
+      <div class="hero card">
+        <div class="stripe"></div>
+        <p class="kicker">Current settings</p>
+        <p class="bigline" id="summary"></p>
+        <div class="playrow">
+          <button class="btn play" id="btn-play"><svg class="ico"><use href="#i-play"/></svg><span>Play</span></button>
+          <button class="btn" id="btn-stop" disabled>Stop</button>
+          <label class="inline"><span>Label</span><input id="label" type="text" maxlength="24" spellcheck="false" autocomplete="off" aria-describedby="label-note"></label>
+        </div>
+        <p class="note" id="label-note">The label is added to the log and backup names. Letters, numbers, dash and underscore.</p>
+        <p class="note" id="capline"></p>
+      </div>
+      <div class="card" id="lastrun-card">
+        <h2>Last run</h2>
+        <p id="lastrun" class="lead">No game run yet.</p>
+        <p class="crash" id="lastcrash" hidden></p>
+        <div class="row"><button class="btn small" id="btn-openlog">Open log</button><span class="mono dim" id="lastlogpath"></span></div>
+      </div>
+      <div class="card" id="play-log-card" hidden>
+        <h2>Live output</h2>
+        <pre class="log" id="log-game" tabindex="0" aria-label="Game output, newest at the bottom"></pre>
+      </div>
+    </section>
+
+    <section class="page" id="page-graphics" aria-labelledby="t-gfx" hidden>
+      <h1 id="t-gfx">Graphics</h1>
+      <p class="lead">Changes apply the next time you press Play.</p>
+      <div class="row"><button class="btn" id="btn-recommend-g">Use recommended</button><span class="note" id="rec-note-g"></span></div>
+      <div class="card"><div class="form" id="form-graphics"></div></div>
+      <h2>Memory and pipelines</h2>
+      <div class="card"><div class="form" id="form-memory"></div></div>
+    </section>
+
+    <section class="page" id="page-shaders" aria-labelledby="t-sh" hidden>
+      <h1 id="t-sh">Shaders and pipelines</h1>
+      <p class="lead">Prepare shaders ahead of play so the game hitches less. It runs under the same memory cap as the game.</p>
+      <div class="card">
+        <div class="form" id="form-shaders"></div>
+        <div class="row gap">
+          <button class="btn primary" id="btn-prep">Prepare shaders</button>
+          <button class="btn" id="btn-prep-cancel" disabled>Cancel</button>
+        </div>
+        <div class="progress" aria-live="polite">
+          <progress id="prog" max="100" value="0" aria-label="Shader preparation progress"></progress>
+          <div class="progtext"><span id="prog-count">Idle.</span><span id="prog-time" class="mono"></span></div>
+        </div>
+        <p class="note" id="prep-result"></p>
+      </div>
+      <div class="card">
+        <h2>Cache on disk</h2>
+        <p class="lead" id="cachesize">Measuring...</p>
+        <p class="note mono dim" id="cachepath"></p>
+        <div class="row gap"><button class="btn danger" id="btn-clear">Clear pipeline cache</button><button class="btn" id="btn-opencache">Open cache folder</button></div>
+        <p class="note">Clearing deletes only the pipelines folder. Translated shaders and saves are left alone.</p>
+      </div>
+      <div class="card" id="shaders-log-card" hidden>
+        <h2>Output</h2>
+        <pre class="log" id="log-shaders" tabindex="0" aria-label="Shader preparation output"></pre>
+      </div>
+    </section>
+
+    <section class="page" id="page-controls" aria-labelledby="t-ctl" hidden>
+      <h1 id="t-ctl">Controls</h1>
+      <p class="lead">Keyboard and mouse, laid out like the usual PC open-world keys.</p>
+      <div class="card"><div class="form" id="form-controls"></div></div>
+      <div class="card">
+        <div class="row gap">
+          <button class="btn" id="btn-ini">Open bindings in Notepad</button>
+          <button class="btn" id="btn-inicopy">Make my own copy</button>
+          <button class="btn" id="btn-iniuse">Use the bundled file</button>
+        </div>
+        <p class="note">In use: <span class="mono" id="ini-active"></span></p>
+        <p class="note">Your own copy lives under the Liberty folder and is never overwritten by the launcher.</p>
+      </div>
+      <div class="card flush"><table class="table" id="keytable"><thead><tr><th scope="col">Action</th><th scope="col">Key</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section class="page" id="page-saves" aria-labelledby="t-sv" hidden>
+      <h1 id="t-sv">Saves</h1>
+      <p class="lead">The game saves at its own checkpoints and missions, not when you quit. Liberty copies your saves before every start.</p>
+      <div class="card"><p class="lead" id="savesinfo"></p>
+        <div class="row gap"><button class="btn primary" id="btn-backup">Back up now</button><button class="btn" id="btn-opensaves">Open saves folder</button><button class="btn" id="btn-openbackups">Open backups folder</button></div>
+      </div>
+      <div class="card flush">
+        <table class="table selectable" id="backuptable"><thead><tr><th scope="col">Backup</th><th scope="col" class="num">Files</th><th scope="col">Newest save inside</th></tr></thead><tbody></tbody></table>
+        <p class="note pad" id="nobackups">No backups yet. One is made each time you press Play, or use Back up now.</p>
+      </div>
+      <div class="row"><button class="btn danger" id="btn-restore" disabled>Restore selected backup</button></div>
+    </section>
+
+    <section class="page" id="page-system" aria-labelledby="t-sys" hidden>
+      <h1 id="t-sys">System</h1>
+      <div class="card">
+        <h2>Setup</h2>
+        <ul class="checks" id="checks"></ul>
+        <div class="setup-grid">
+          <div>
+            <p class="kicker">Game folder</p>
+            <p class="mono wrap" id="gamefolder">None chosen yet.</p>
+            <div class="row gap">
+              <button class="btn primary" id="btn-folder">Choose game folder...</button>
+              <label class="inline"><span>Game file</span><select id="exe-select" aria-label="Game file"></select></label>
+            </div>
+            <p class="note">The largest .exe in the folder is preselected. Change it if the launcher picked the wrong one.</p>
+          </div>
+          <div>
+            <p class="kicker">Engine</p>
+            <p class="mono wrap" id="enginepath">Not found.</p>
+            <div class="row gap"><button class="btn" id="btn-engine">Browse for liberty.exe...</button></div>
+          </div>
+        </div>
+        <div class="row gap" id="migrate-row" hidden>
+          <button class="btn" id="btn-migrate">Migrate older data</button>
+          <span class="note">Copies data and cache from an older install into the Liberty folder. Nothing is moved or deleted.</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Your PC</h2>
+        <dl class="specs" id="specs"></dl>
+        <div class="row gap"><button class="btn primary" id="btn-recommend">Use recommended</button><button class="btn" id="btn-redetect">Detect again</button></div>
+        <h3>Recommended for this PC</h3>
+        <ul class="why" id="why"></ul>
+        <p class="note">Starting points, still being measured.</p>
+      </div>
+      <div class="card">
+        <h2>Launcher</h2>
+        <label class="check"><input type="checkbox" id="chk-dev"><span>Show developer options</span></label>
+        <p class="note">Adds a Dev page. Its settings apply only while this is on.</p>
+      </div>
+    </section>
+
+    <section class="page" id="page-dev" aria-labelledby="t-dev" hidden>
+      <h1 id="t-dev">Developer options</h1>
+      <p class="lead">These change how the engine runs and are for diagnosing problems. They apply to Play only while the developer toggle on the System page is on.</p>
+      <div class="card"><div class="form" id="form-dev"></div></div>
+      <div class="card">
+        <h2>Environment variables</h2>
+        <p class="note">Names are A to Z, 0 to 9 and underscore, up to 64 characters. These override everything the launcher generates.</p>
+        <table class="table envtable" id="envtable"><thead><tr><th scope="col">Name</th><th scope="col">Value</th><th scope="col"><span class="sr">Remove</span></th></tr></thead><tbody></tbody></table>
+        <div class="row gap envadd">
+          <input id="env-name" class="mono" type="text" placeholder="LARP_NAME" maxlength="64" spellcheck="false" autocomplete="off" aria-label="Variable name">
+          <input id="env-value" class="mono" type="text" placeholder="value" maxlength="2048" spellcheck="false" autocomplete="off" aria-label="Variable value">
+          <button class="btn" id="btn-envadd">Add</button>
+        </div>
+        <p class="note bad" id="env-error" role="alert"></p>
+      </div>
+      <div class="card">
+        <h2>Tools</h2>
+        <div class="row gap wrap-row">
+          <button class="btn" id="btn-preview">Show final command and env</button>
+          <button class="btn" id="btn-diag">Copy diagnostics</button>
+          <button class="btn" id="btn-openlogs">Open logs folder</button>
+          <button class="btn" id="btn-opencache2">Open cache folder</button>
+          <button class="btn danger" id="btn-reset">Reset settings to defaults</button>
+        </div>
+        <pre class="log tall" id="preview" hidden tabindex="0" aria-label="Final command and environment"></pre>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer class="status" role="status" aria-live="polite">
+  <span id="status">Ready.</span>
+  <span id="memory" class="dim"></span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

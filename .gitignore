@@ -9,10 +9,31 @@
 
 # Build output
 /target/
-/tests/fixtures/*/target/
+/launcher/dist/
+node_modules/
+__pycache__/
+# Old engines' local build output and runtime files from before the
+# single-engine layout (not part of the tree any more).
+/engines/
+# The replacement shaders (shaders/replace, shaders/disabled) are translations
+# or rewrites of the title's own shader programs (docs/asset-policy.md):
+# never committed here. scripts/update-vodka.sh puts them in the working copy.
+/shaders/
 
 # Local configuration (contains paths to YOUR files)
 /liberty.toml
+/D3D12/
+/dlss/
+/fsr/
+/streamline/
+/logs/
+/saves/
+/storage/
+*.log
+*.part
+*.dmp
+*.mdmp
+*.xs
 
 # Places people tend to drop data into. Keep data outside the repo instead.
 /game/
@@ -46,7 +67,7 @@
 # Typical game data (non-exhaustive on purpose; the policy check is an allowlist)
 *.bin
 # The one exception (docs/asset-policy.md): the BCPack format's constant tables.
-!/crates/liberty-formats/src/bcpack-tables.bin
+!/crates/larp-formats/src/bcpack-tables.bin
 *.dat
 *.pak
 *.rpf
@@ -76,3 +97,7 @@
 *.swp
 Thumbs.db
 .DS_Store
+
+# Liberty launcher (Electron)
+/launcher-app/node_modules/
+/launcher-app/dist/

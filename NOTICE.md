@@ -2,36 +2,35 @@
 
 ## Liberty
 
-Liberty is a runtime that runs an Xbox Series X|S title natively on Windows from files the user supplies. No game files, code or assets are included.
+Liberty runs an Xbox Series X|S title natively on Windows from files the user supplies. No game files, code or assets are included.
 
 License: GPL-3.0-or-later. See `LICENSE`.
 
-## Derived from
+## Built on
 
-Liberty is derived from the following GPL-3.0-or-later works:
+Liberty's engine is a fork of the following GPL-3.0-or-later works. Their code is kept under its original licence and authors. Internal names (`larp-*` crates, `LARP_*` switches) are left as they are so upstream updates keep merging.
 
-0. **VIctory-NVIDIA** by trustno1-coder. https://github.com/trustno1-coder/VIctory-NVIDIA. The engine in `engines/vnv` (see its README and LICENSE).
+1. **VODKA**. https://github.com/skuza-oss/vodka. Copyright: skuza-oss and contributors. Liberty's engine source is VODKA v0.7.0 (commit `ad61e45`), see `UPSTREAM`. VODKA is a fork of larp.
+2. **larp / LarpCity**. https://github.com/gamingwithhomie/larp (releases: https://github.com/larpcity/larp). Copyright: gamingwithhomie and contributors. larp is a modified VIctory.
+3. **VIctory** and its forks. https://github.com/Marvisak/VIctory (Marvisak and contributors); fxceless/victory-fork (fxceless); VIcky (Xeltax and contributors); victory-amd (myokex, uiliannn, sagouindupm, lukka, DoubleD17, AscilCH); AnyXboxX (LooperSalty); ScarlettPort (ZigZagBoi1 and Ziggy); VIctory-NVIDIA (trustno1-coder and contributors).
 
-1. **VIctory**. https://github.com/Marvisak/VIctory. Copyright: Marvisak and contributors.
-2. **fxceless/victory-fork**. https://github.com/fxceless/victory-fork. Copyright: fxceless.
-3. **VIcky**. https://github.com/Xeltax/VIcky. Copyright: Xeltax and contributors.
-4. **victory-amd**, a fork of fxceless/victory-fork. https://github.com/myokex/victory-amd. Copyright: myokex, with contributions from uiliannn, sagouindupm, lukka, DoubleD17 and AscilCH.
-5. **AnyXboxX**. https://github.com/LooperSalty/victory. Copyright: LooperSalty.
-6. **ScarlettPort**. Copyright: ZigZagBoi1 and Ziggy. Upstream URL: not stated in the source files.
+Community contributors credited by the works above keep their credit; see each project's history.
 
-Community contributors (commits in the upstream range): Xeltax, fever308, iurysf, fxceless, UNYTIX, sedzz, ruvenesh, marquezini, gdawid94, Matheus, Looper_Salty, Last Thylacine, Christian Blomert, Bennet0k, Adrito, myokex, sagouindupm, uiliannn, lukka, DoubleD17, AscilCH, Ziggy.
+## Not included
 
-Community pull requests taken on top: VIctory #1215; victory-fork #156, #173, #191, #141, #187, #147, #95, #92, #177, #47, #45, #42, #48. Authors keep their credit where the commit was applied as is.
+The replacement shaders (`shaders/replace/`, `shaders/disabled/`) of VODKA and larp are translations or rewrites of the title's own shader programs. Under Liberty's asset policy (`docs/asset-policy.md`) they are never committed here; `scripts/update-vodka.sh` places them in a local working copy from VODKA's repository.
 
-Where the code carries a pointer to this file, the pointed-to part was ported from or prompted by the works above.
+VODKA's own launcher (`launcher/`, Tauri) and its GitHub workflows are not included. Liberty has its own launcher (`launcher/`).
 
 ## Third-party components
 
-- **opus-pure** 0.2.4, BSD-3-Clause. Used for the Opus audio decoder.
-- **BCPack constant tables** (`crates/liberty-formats/src/bcpack-tables.bin`). Constant data of the BCPack format, not covered by the repository licence. See `docs/asset-policy.md`.
-- **XCL** by ivall and contributors, GPL-2.0-only (https://github.com/ivall/xcl). `crates/liberty-loader/src/console_insn.rs` and `console_insn_decode.rs` are derived from XCL and stay under GPL-2.0-only, with this credit; they are to be replaced by a rewrite.
-- Other crates.io dependencies listed in `Cargo.toml` and `Cargo.lock`: licences not checked here.
+- **libdeflate** 1.27 (`third-party/libdeflate-1.27`), MIT. See its `COPYING`.
+- **Opus** 1.5.2 (`third-party/opus-1.5.2`), BSD-3-Clause. See its `COPYING`.
+- **mimalloc**, MIT (crates.io dependency).
+- **BCPack constant tables** (`crates/larp-formats/src/bcpack-tables.bin`). Constant data of the BCPack format, not covered by the repository licence. See `docs/asset-policy.md`.
+- Runtime files downloaded by the user, not included: Microsoft Direct3D 12 Agility SDK, NVIDIA Streamline / DLSS. Their own licences apply.
+- Other crates.io dependencies are listed in `Cargo.toml` and `Cargo.lock` under their own licences.
 
 ## Modifications
 
-Liberty modifies the works above. Modifications were made on 2026-11-25.
+Liberty modifies VODKA. The changes are in this repository's history and listed in `CHANGELOG-LIBERTY.md`. First modified on 2026-12-14.
