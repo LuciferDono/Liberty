@@ -38,7 +38,7 @@ DEFAULTS = {
     "console": "series-s", "res": "1440", "dlss": "quality", "dlss_model": "fast", "framegen": 0,
     "texture_detail": "0", "stream_budget": 2200, "display": "borderless", "skip_intro": False,
     "key_layout": "liberty", "pipelines": "lazy", "workers": 4, "max_memory_gb": 32,
-    "keep_free_gb": 8, "game_exe": "", "label": "play", "frame_rate": 30, "timer_check": True,
+    "keep_free_gb": 8, "fit_screen": True, "game_exe": "", "label": "play", "frame_rate": 30, "timer_check": True,
 }
 CHOICES = {
     "console": ("series-s", "series-x"), "res": ("1080", "1440", "1080to1440", "4k"),
@@ -71,12 +71,27 @@ TUNING = {
 
 # Liberty's keys (controls\liberty-bindings.ini, passed as LARP_MNK_BINDINGS).
 LARP_KEYS = [
-    ("Move", "W A S D"), ("Look / aim", "Mouse (1:1)"), ("Shoot / attack", "Left mouse"), ("Aim", "Right mouse"),
-    ("Sprint / confirm", "Shift, Enter"), ("Jump / climb", "Space, X"), ("Enter / exit vehicle", "F"),
-    ("Interact", "E"), ("Reload / back", "R, Backspace"), ("Esc", "Back in menus, pause menu in the world"),
-    ("Crouch", "Ctrl"), ("Cover", "Q, Mouse 5"), ("Weapon wheel", "Tab, mouse wheel"), ("Look behind", "C, middle mouse"),
-    ("Camera / map", "V"), ("Special ability", "Caps Lock, Mouse 4"), ("Phone / d-pad", "Arrow keys"),
-    ("Quick throw", "G"), ("Switch shoulder", "X"), ("Driving", "W/S gas and brake, Space handbrake, H headlights, N horn"),
+    ("Move", "W A S D"),
+    ("Look / aim", "Mouse (1:1)"),
+    ("Attack / shoot", "Left mouse, X"),
+    ("Aim", "Right mouse, Z"),
+    ("Jump / climb", "Space"),
+    ("Melee", "B"),
+    ("Sprint", "Shift"),
+    ("Get in / out, interact", "F, E"),
+    ("Crouch", "Ctrl"),
+    ("Back", "Backspace"),
+    ("Esc", "Back in menus, pause menu in the world"),
+    ("Game menu", "P"),
+    ("Confirm", "Enter"),
+    ("Cover", "Q, middle mouse"),
+    ("Weapon wheel", "Tab, mouse wheel"),
+    ("Look behind", "C"),
+    ("Camera / map", "V, M"),
+    ("Focus", "Caps Lock"),
+    ("Phone / d-pad", "Arrow keys, T"),
+    ("Lockpick, hotwire (right stick)", "Hold Alt or R, move the mouse"),
+    ("Driving", "W/S gas and brake, Space handbrake, H headlights, G horn"),
     ("Engine menu", "F10"),
 ]
 
@@ -293,7 +308,40 @@ def checks(s, hw):
 UPSCALE = {"dlaa": 1.0, "quality": 0.667, "balanced": 0.58, "performance": 0.5}
 
 
-def build_env(s, fg_max=4):
+# Output sizes the engine takes (LARP_RESOLUTION) for screens that are not 16:9.
+# Those sizes start the engine's built-in aspect patches, so the picture fills
+# the screen. Widths stay at 1920 or under so the GPU load stays near 1080p.
+FIT_SIZES = ((1920, 1200), (1680, 1050), (1280, 800), (3440, 1440))
+
+
+def fit_resolution(w, h):
+    """The size to ask for on a w x h screen, or None when 16:9 (the title's own) fits."""
+    if not (w and h) or abs(w / h - 16 / 9) < 0.02:
+        return None
+    same = [(a, b) for a, b in FIT_SIZES if abs(a / b - w / h) < 0.02 and a <= w]
+    small = [x for x in same if x[0] <= 1920]
+    pick = max(small or same, default=None)
+    return f"{pick[0]}x{pick[1]}" if pick else None
+
+
+def screen_size():
+    """The primary screen's size in pixels (not scaled by Windows' text size)."""
+    try:
+        class DEVMODE(ctypes.Structure):
+            _fields_ = [("n", ctypes.c_wchar * 32), ("v", ctypes.c_ushort * 4), ("f", ctypes.c_ulong),
+                        ("u", ctypes.c_byte * 16), ("c", ctypes.c_short * 5), ("fn", ctypes.c_wchar * 32),
+                        ("lp", ctypes.c_ushort), ("bpp", ctypes.c_ulong), ("w", ctypes.c_ulong), ("h", ctypes.c_ulong),
+                        ("rest", ctypes.c_byte * 64)]
+        d = DEVMODE()
+        d.v[2] = ctypes.sizeof(DEVMODE)  # dmSize
+        if ctypes.windll.user32.EnumDisplaySettingsW(None, -1, ctypes.byref(d)):
+            return int(d.w), int(d.h)
+    except (OSError, AttributeError):
+        pass
+    return None
+
+
+def build_env(s, fg_max=4, screen=None):
     """The LARP_* switches for settings `s`."""
     s = clean(s)
     e = {"LARP_CACHE_DIR": str(CACHE_DIR), "LARP_DATA_DIR": str(DATA_DIR),
@@ -306,6 +354,9 @@ def build_env(s, fg_max=4):
     res = {"1080": "1080p", "1440": "1440p", "1080to1440": "1440p", "4k": "4k"}[s["res"]] if s["console"] == "series-x" else None
     if res:  # the output size is chosen for Series X only; Series S keeps the title's own
         e["LARP_RESOLUTION"] = res
+    fit = fit_resolution(*screen) if s["fit_screen"] and screen else None
+    if fit:
+        e["LARP_RESOLUTION"] = fit
     fg = min(s["framegen"], fg_max)
     if s["dlss"] == "off":
         e["LARP_UPSCALER"] = "off"
@@ -503,7 +554,7 @@ def start_game(s, hw):
             f"pipelines {s['pipelines']}, cap {cap} GB, texture detail {s['texture_detail']}, keys {s['key_layout']}, {s['display']}")
     log.write_text(what + f"\nmemory cap {cap} GB ({commit_free:.0f} GB free at start, {s['keep_free_gb']} GB kept for the PC)\n",
                    encoding="ascii", errors="replace")
-    env = dict(os.environ, **build_env(s, hw_fg_max(hw)))
+    env = dict(os.environ, **build_env(s, hw_fg_max(hw), screen_size()))
     with open(log, "ab") as out:
         try:
             proc, job = start_capped([str(exe)] + args, cap * 2**30, cwd=str(exe.parent), env=env,  # never the game folder

@@ -69,9 +69,14 @@ own build did not in 2 runs. DRED: no page fault, no failing command list.
 
 - DLSS model K is the default again (M one click away): its 99th percentile
   frame time was lower in these runs (37-42 ms against 41-51 ms).
-- Liberty's own keyboard layout is back (`launcher/controls/liberty-bindings.ini`,
-  ported from its larp controls), with one addition: Esc, Back in menus, also
-  opens the game menu in the world. The role of a press is fixed when Esc goes
+- Keyboard layout: larp's Classic PC layout (Space jump, B melee, X / left
+  mouse attack, F get in, Shift sprint, Ctrl crouch), which suits the title's
+  Default pad scheme; VODKA's default layout assumes the other scheme, so
+  Shift jumped and Space did melee. One addition: Esc, Back in menus, also
+  opens the game menu in the world.
+- Fit to screen (on by default): on a screen that is not 16:9 the launcher sets
+  `LARP_RESOLUTION` to a size of the screen's shape, widths up to 1920 (1920x1200
+  on 16:10), which starts the engine's aspect patches. Not yet tried in game. The role of a press is fixed when Esc goes
   down, so the menu it opens is not closed again by the same press. Not yet
   tried by hand.
 - Electron launcher (`launcher-app/`): game folder and executable picking,

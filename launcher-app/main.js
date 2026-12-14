@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, session, screen } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -53,7 +53,11 @@ function shaderDir(exe) {
 function envFor(s, hw, exe) {
   const sl = streamlineDir(exe);
   return core.buildEnv(s, { fgMax: core.gpuFamily(hw.gpu)[1], paths: { ...P, STREAMLINE: sl || P.STREAMLINE },
-    bindings: S.isFile(BUNDLED_INI()) ? BUNDLED_INI() : '', shaderDir: shaderDir(exe) });
+    bindings: S.isFile(BUNDLED_INI()) ? BUNDLED_INI() : '', shaderDir: shaderDir(exe), screen: screenPixels() });
+}
+/** The primary screen in real pixels (Windows' text scaling undone). */
+function screenPixels() {
+  try { const d = screen.getPrimaryDisplay(); return [Math.round(d.size.width * d.scaleFactor), Math.round(d.size.height * d.scaleFactor)]; } catch { return null; }
 }
 
 // ---------------------------------------------------------------- state

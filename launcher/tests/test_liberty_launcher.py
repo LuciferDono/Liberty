@@ -187,6 +187,13 @@ def test_ui_builds_and_follows_settings():
         root.destroy()
 
 
+def test_fit_screen():
+    assert [L.fit_resolution(*x) for x in ((2560, 1600), (1920, 1080), (3440, 1440), (1280, 800))] == ["1920x1200", None, "3440x1440", "1280x800"]
+    s = L.clean(dict(L.DEFAULTS, game_exe="x"))
+    assert L.build_env(s, 4, (2560, 1600))["LARP_RESOLUTION"] == "1920x1200"
+    assert "LARP_RESOLUTION" not in L.build_env(dict(s, fit_screen=False), 4, (2560, 1600))
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

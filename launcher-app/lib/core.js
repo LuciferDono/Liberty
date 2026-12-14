@@ -8,7 +8,7 @@ const DEFAULTS = {
   console: 'series-s', res: '1440', dlss: 'quality', dlss_model: 'fast', framegen: 0,
   texture_detail: '0', stream_budget: 2200, display: 'borderless', skip_intro: false,
   key_layout: 'liberty', pipelines: 'lazy', workers: 4, max_memory_gb: 32,
-  keep_free_gb: 8, game_exe: '', label: 'play', frame_rate: 30, timer_check: true,
+  keep_free_gb: 8, fit_screen: true, game_exe: '', label: 'play', frame_rate: 30, timer_check: true,
   // New in the Electron launcher (the Python launcher ignores these).
   engine_path: '', prompts: 'auto', mnk_bindings: '', prepare_mode: 'fast',
   dev_show: false, dred: false, card_times: false, rust_log: '', card_budget: 0,
@@ -51,12 +51,27 @@ const TUNING = {
 
 // Liberty's keys (controls/liberty-bindings.ini, passed as LARP_MNK_BINDINGS).
 const LARP_KEYS = [
-  ['Move', 'W A S D'], ['Look / aim', 'Mouse (1:1)'], ['Shoot / attack', 'Left mouse'], ['Aim', 'Right mouse'],
-  ['Sprint / confirm', 'Shift, Enter'], ['Jump / climb', 'Space, X'], ['Enter / exit vehicle', 'F'],
-  ['Interact', 'E'], ['Reload / back', 'R, Backspace'], ['Esc', 'Back in menus, pause menu in the world'],
-  ['Crouch', 'Ctrl'], ['Cover', 'Q, Mouse 5'], ['Weapon wheel', 'Tab, mouse wheel'], ['Look behind', 'C, middle mouse'],
-  ['Camera / map', 'V'], ['Special ability', 'Caps Lock, Mouse 4'], ['Phone / d-pad', 'Arrow keys'],
-  ['Quick throw', 'G'], ['Switch shoulder', 'X'], ['Driving', 'W/S gas and brake, Space handbrake, H headlights, N horn'],
+  ['Move', 'W A S D'],
+  ['Look / aim', 'Mouse (1:1)'],
+  ['Attack / shoot', 'Left mouse, X'],
+  ['Aim', 'Right mouse, Z'],
+  ['Jump / climb', 'Space'],
+  ['Melee', 'B'],
+  ['Sprint', 'Shift'],
+  ['Get in / out, interact', 'F, E'],
+  ['Crouch', 'Ctrl'],
+  ['Back', 'Backspace'],
+  ['Esc', 'Back in menus, pause menu in the world'],
+  ['Game menu', 'P'],
+  ['Confirm', 'Enter'],
+  ['Cover', 'Q, middle mouse'],
+  ['Weapon wheel', 'Tab, mouse wheel'],
+  ['Look behind', 'C'],
+  ['Camera / map', 'V, M'],
+  ['Focus', 'Caps Lock'],
+  ['Phone / d-pad', 'Arrow keys, T'],
+  ['Lockpick, hotwire (right stick)', 'Hold Alt or R, move the mouse'],
+  ['Driving', 'W/S gas and brake, Space handbrake, H headlights, G horn'],
   ['Engine menu', 'F10'],
 ];
 
@@ -177,6 +192,22 @@ const pyFloat = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
  * The LARP_* switches for settings `s`.
  * o: { fgMax = 4, paths, bindings (bundled ini path), shaderDir }
  */
+// Output sizes the engine takes (LARP_RESOLUTION) for screens that are not 16:9.
+// Those sizes start the engine's built-in aspect patches, so the picture fills
+// the screen. Widths stay at 1920 or under so the GPU load stays near 1080p.
+const FIT_SIZES = [[1920, 1200], [1680, 1050], [1280, 800], [3440, 1440]];
+
+/** The size to ask for on a w x h screen (real pixels), or null when 16:9 (the title's own) fits. */
+function fitResolution(w, h) {
+  if (!(w > 0 && h > 0) || Math.abs(w / h - 16 / 9) < 0.02) return null;
+  const same = FIT_SIZES.filter(([a, b]) => Math.abs(a / b - w / h) < 0.02 && a <= w);
+  const small = same.filter(([a]) => a <= 1920);
+  const pool = small.length ? small : same;
+  if (!pool.length) return null;
+  const [a, b] = pool.reduce((m, x) => (x[0] > m[0] ? x : m));
+  return `${a}x${b}`;
+}
+
 function buildEnv(s, o = {}) {
   const fgMax = o.fgMax ?? 4;
   const P = o.paths || {}; // summary() needs no paths
@@ -188,6 +219,8 @@ function buildEnv(s, o = {}) {
   if (s.timer_check) e.LARP_TIMER_LOG = '1';
   if (s.pipelines === 'lazy') e.LARP_LAZY_PIPELINES = '1';
   if (s.console === 'series-x') e.LARP_RESOLUTION = RES[s.res]; // Series S keeps the title's own
+  const fit = s.fit_screen && o.screen ? fitResolution(o.screen[0], o.screen[1]) : null;
+  if (fit) e.LARP_RESOLUTION = fit; // fill a 16:10 or 21:9 screen
   let fg = Math.min(s.framegen, fgMax);
   if (s.dlss === 'off') {
     e.LARP_UPSCALER = 'off';
@@ -322,6 +355,6 @@ function quoteArg(a) {
 module.exports = {
   MIN_CAP_GB, DEFAULTS, CHOICES, RANGES, TUNING, LARP_KEYS, ENV_NAME, UPSCALE,
   clean, withUnknown, gpuFamily, fgChoices, recommend, memoryCapGb, makePaths,
-  buildEnv, buildArgs, buildPrepareArgs, splitArgs, summary, diffListing,
+  buildEnv, fitResolution, buildArgs, buildPrepareArgs, splitArgs, summary, diffListing,
   parseProgress, parseRunResult, crashLine, parseLogFooter, runStatusText, quoteArg,
 };

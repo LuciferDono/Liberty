@@ -143,3 +143,10 @@ test('summary', () => {
   assert.equal(L.summary({ ...L.DEFAULTS, console: 'series-x', res: '4k', dlss: 'off', framegen: 4, key_layout: 'engine' }),
     'Series X at 4k, no DLSS, engine keys, borderless, pipelines lazy, memory cap 32 GB.');
 });
+
+test('fit to screen', () => {
+  assert.deepEqual([[2560, 1600], [1920, 1080], [3440, 1440], [1280, 800], [2560, 1440]].map(([w, h]) => L.fitResolution(w, h)), ['1920x1200', null, '3440x1440', '1280x800', null]);
+  const s = { ...L.DEFAULTS, game_exe: 'G:\\x\\game.exe' };
+  assert.equal(L.buildEnv(s, { screen: [2560, 1600] }).LARP_RESOLUTION, '1920x1200');
+  assert.ok(!('LARP_RESOLUTION' in L.buildEnv({ ...s, fit_screen: false }, { screen: [2560, 1600] })));
+});
