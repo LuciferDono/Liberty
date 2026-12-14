@@ -24,7 +24,17 @@ function BUNDLED_INI() {
   const src = BUNDLED_SRC();
   if (!app.isPackaged || !S.isFile(src)) return src;
   const dest = path.join(P.ROOT, 'liberty-bindings.default.ini');
-  try { fs.mkdirSync(P.ROOT, { recursive: true }); fs.copyFileSync(src, dest); return dest; } catch { return src; }
+  try {
+    fs.mkdirSync(P.ROOT, { recursive: true });
+    // Keep edits made in game (F10 -> Controls saves this file): copy only when the
+    // bundled layout changed since the last copy (a new launcher build ships a new one).
+    // File times are no guide: the portable exe unpacks itself afresh at every start.
+    const mark = dest + '.bundled';
+    const sum = require('crypto').createHash('sha256').update(fs.readFileSync(src)).digest('hex');
+    const last = S.isFile(mark) ? fs.readFileSync(mark, 'utf8') : '';
+    if (!S.isFile(dest) || last !== sum) { fs.copyFileSync(src, dest); fs.writeFileSync(mark, sum); }
+    return dest;
+  } catch { return src; }
 }
 
 function engineCandidates(s) {
