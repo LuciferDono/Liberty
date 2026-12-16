@@ -288,7 +288,7 @@ pub fn run(
     crate::hooks::view_pool_free(&hash, image.base());
     crate::hooks::stream_band_choice(&hash, image.base());
     crate::hooks::settings(&hash, image.base());
-    larp_hle::mouselook::clock_check(&hash, image.base());
+    let clock_check = larp_hle::mouselook::clock_check(&hash, image.base());
     crate::hooks::first_person(&hash, image.base());
     crate::hooks::turn_limit(&hash, image.base());
     crate::hooks::population(&hash, image.base());
@@ -318,6 +318,7 @@ pub fn run(
     let code = main
         .join()
         .map_err(|_| anyhow::anyhow!("title main thread panicked"))??;
+    drop(clock_check);
     // A direct entry-point return bypasses the CRT exit hook. Drain before
     // the loader's atexit handler ends the other threads.
     larp_hle::modules::lifecycle::drain_saves();

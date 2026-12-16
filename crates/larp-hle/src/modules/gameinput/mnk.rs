@@ -1810,6 +1810,8 @@ struct Mouse {
     last: Option<Instant>,
     last_motion: Option<Instant>,
     centered: bool,
+    /// Liberty: Esc's role for the press under way (see [`latch_esc_role`]).
+    esc_role: u8,
 }
 
 fn mouse() -> MutexGuard<'static, Mouse> {
@@ -1920,6 +1922,8 @@ struct GameplayControls {
     shoulder_bound: bool,
     blocked_triggers: [bool; 2],
     sprint_tap_release: bool,
+    /// Liberty: the Esc press under way acts as Back (B), not Menu.
+    esc_back: bool,
 }
 
 impl GameplayControls {
@@ -1950,7 +1954,17 @@ const ESC: u8 = 0x1B;
 /// Liberty: Esc's role for the press under way, fixed when it goes down
 /// (0 up, 1 Menu: pressed in the world, 2 Back: pressed in a menu), so the
 /// pause menu a press opens does not turn the rest of that press into Back.
-static ESC_ROLE: AtomicU8 = AtomicU8::new(0);
+/// Returns true while the press acts as Back.
+fn latch_esc_role(role: &mut u8, bound_to_menu: bool, esc_held: bool, in_world: bool) -> bool {
+    if !bound_to_menu || !esc_held {
+        *role = 0;
+        return false;
+    }
+    if *role == 0 {
+        *role = if in_world { 1 } else { 2 };
+    }
+    *role == 2
+}
 
 /// Evaluates the virtual gamepad state for the current seat, UI mode, and held keys.
 #[allow(clippy::too_many_arguments)]
@@ -2031,25 +2045,12 @@ fn eval_pad(
         }
         other_held(vk)
     };
-    let esc_bound_to_menu = b.buttons.iter().any(|&(vk, bit)| vk == ESC && bit == MENU);
-    let esc_back = esc_bound_to_menu && {
-        let role = if !held(ESC) {
-            0
-        } else {
-            match ESC_ROLE.load(Relaxed) {
-                0 if in_world => 1,
-                0 => 2,
-                r => r,
-            }
-        };
-        ESC_ROLE.store(role, Relaxed);
-        role == 2
-    };
+    let esc_back = gameplay_controls.esc_back && held(ESC);
     let mut buttons = b
         .buttons
         .iter()
         .filter(|&&(vk, bit)| {
-            !(driving && lean_key(vk))
+            !(driving && !cinematic && !quick_nav_held && !radial_wheel && lean_key(vk))
                 && !(horn_active && vk == b.horn)
                 && !(handbrake_active && vk == b.handbrake)
                 && !(yaw_left_vk != 0 && vk == yaw_left_vk)
@@ -2426,6 +2427,9 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<Sample> {
     if gameplay && !analog {
         gameplay_controls.blocked_triggers = m.triggers.held_over;
     }
+    let esc_bound_to_menu = b.buttons.iter().any(|&(vk, bit)| vk == ESC && bit == MENU);
+    gameplay_controls.esc_back =
+        latch_esc_role(&mut m.esc_role, esc_bound_to_menu, held(ESC), ui == UiMode::None);
     let pad = eval_pad(
         b,
         held,
@@ -3831,6 +3835,37 @@ mod tests {
     }
 
     #[test]
+    fn esc_role_latches_for_the_press_under_way() {
+        let mut role = 0;
+        // Pressed in the world: Menu for the whole press, even once the pause menu is up.
+        assert!(!latch_esc_role(&mut role, true, true, true));
+        assert!(!latch_esc_role(&mut role, true, true, false));
+        assert!(!latch_esc_role(&mut role, true, false, false));
+        assert_eq!(role, 0, "release resets the role");
+        // Pressed in a menu: Back for the whole press, even if the world shows again.
+        assert!(latch_esc_role(&mut role, true, true, false));
+        assert!(latch_esc_role(&mut role, true, true, true));
+        // Esc unbound from Menu while held: back to the plain role.
+        assert!(!latch_esc_role(&mut role, false, true, false));
+        assert_eq!(role, 0);
+    }
+
+    #[test]
+    fn esc_back_swaps_menu_for_b() {
+        let mut b = stock_bindings();
+        b.buttons.push((ESC, MENU));
+        let keys = [ks(ESC)];
+        let held = |vk: u8| key_held(&keys, vk);
+        let menu = eval_pad(&b, held, &keys, Seat::None, false, false, UiMode::None, PadState::default(), 0, [0.0; 2], GameplayControls::default());
+        assert_eq!(menu.buttons & MENU, MENU);
+        assert_eq!(menu.buttons & B, 0);
+        let controls = GameplayControls { esc_back: true, ..Default::default() };
+        let back = eval_pad(&b, held, &keys, Seat::None, false, false, UiMode::None, PadState::default(), 0, [0.0; 2], controls);
+        assert_eq!(back.buttons & MENU, 0);
+        assert_eq!(back.buttons & B, B);
+    }
+
+    #[test]
     fn driving_remaps_gas_brake_lean_handbrake_and_cinematic_auto_drive() {
         let b = stock_bindings();
         let keys = [ks(b'W'), ks(0xA0), ks(0x20)];
@@ -3886,6 +3921,22 @@ mod tests {
         );
         assert_eq!(cin.buttons, X);
         assert_eq!((cin.left_trigger, cin.right_trigger), (1.0, 1.0));
+
+        // Cinematic / dialogue in a vehicle: Shift is no longer consumed by lean, so it presses A.
+        let cin_shift = eval_pad(
+            &b,
+            |vk| key_held(&[ks(0xA0)], vk),
+            &[ks(0xA0)],
+            Seat::Driver,
+            true,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+            GameplayControls::default(),
+        );
+        assert_eq!(cin_shift.buttons, A, "Shift sends A during vehicle cutscenes/dialogues");
 
         // Hold D-Pad Down (Quick Nav / Camera overlay) in a car yields Space -> X
         // (`CAMERA 1 / 2 / 3 [Space]`) while keeping W accelerating.

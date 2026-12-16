@@ -431,10 +431,6 @@ fn palette() -> &'static OverlayPalette {
     })
 }
 
-pub(crate) fn accent_rgb() -> [u8; 3] {
-    palette().accent
-}
-
 pub(crate) fn ok_rgb() -> [u8; 3] {
     palette().ok
 }

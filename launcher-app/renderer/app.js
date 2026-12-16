@@ -41,11 +41,12 @@
   // ---------------------------------------------------------------- form controls
   const LABELS = {
     console: { 'series-s': 'Series S', 'series-x': 'Series X' },
-    res: { 1080: '1080p', 1440: '1440p', '1080to1440': '1080p to 1440p', '4k': '4K' },
+    res: { 1080: '1080p', 1440: '1440p', '4k': '4K' },
     dlss: { off: 'Off', dlaa: 'DLAA', quality: 'Quality', balanced: 'Balanced', performance: 'Performance' },
     dlss_model: { sharp: 'Sharp (preset M)', fast: 'Fast (preset K)' },
     framegen: { 0: 'Off', 2: '2x', 3: '3x', 4: '4x' },
-    frame_rate: { 30: '30', 40: '40 (experimental)', 60: '60 (experimental)' },
+    ray_tracing: { on: 'On', off: 'Off (Performance)' },
+    frame_rate: { 30: '30', 40: '40 (smooth)', 60: '60 (experimental)' },
     texture_detail: { 0: 'Full detail', 1: 'Reduced', 2: 'Lowest' },
     display: { borderless: 'Borderless', windowed: 'Windowed' },
     pipelines: { lazy: 'Lazy', all: 'All at start' },
@@ -97,15 +98,18 @@
     const draw = (id, rows) => { if (!keep || keep.id !== id) formRows($(id), rows); };
     draw('form-graphics', [
       ['Console', select('console'), 'Series S draws a lighter scene. Series X is sharper and about 1.5x the work.'],
-      ['Output size', select('res'), 'Series X only. 1080p to 1440p is lighter than 1440p.'],
+      ['Output size', select('res'), 'Series X only.'],
       ['DLSS', select('dlss'), 'NVIDIA upscaling on RTX cards. DLAA is the sharpest and heaviest, Performance the lightest.'],
       ['DLSS model', select('dlss_model'), 'Sharp is the crisper picture. Fast is a little lighter.'],
+      ['Ray tracing', select('ray_tracing'), 'Off cuts ~40% GPU time on 8 GB cards (~44 real fps on RTX 5060 Laptop) at the cost of ray-traced lighting/reflections.'],
       ['Frame generation', select('framegen'), 'Frames shown per frame drawn. Needs DLSS. RTX 40 up to 2x, RTX 50 up to 4x, others none.'],
-      ['Frame-rate limit (real frames)', select('frame_rate'), '30 is steady. 40 and 60 are experimental: on an RTX 5060 Laptop (8 GB), 60 gave 22 to 41 fps in the city and the GPU stopped after 4 minutes in 2 of 2 runs. Frame generation multiplies on top.'],
+      ['Frame-rate limit (real frames)', select('frame_rate'), '30 is steady with RT on. 40 holds smoothly with RT off on 8 GB cards. Frame generation multiplies on top.'],
       'sep',
       ['Texture detail', select('texture_detail'), 'Full detail uses the most video memory; Lowest saves it.'],
+      ['Sharp DLSS textures (mip bias)', check('sharp_textures', 'Sharp DLSS textures'), 'Sets LARP_MIP_BIAS=auto so textures stay sharp during DLSS upscaling at almost zero FPS cost.'],
       ['Stream budget (MB)', number('stream_budget', 100), 'Video memory for streamed textures. 0 lets the engine decide.'],
       ['Display', select('display'), ''],
+      ['Fit 16:10 / 21:9 screen', check('fit_screen', 'Fit 16:10 / 21:9 screen'), 'Off recommended on 8 GB cards: keeps native 16:9 (1280x720) without ultrawide FOV overhead.'],
       ['Skip the intro movie', check('skip_intro', 'Skip the intro movie'), ''],
       ['Check game speed', check('timer_check', 'Check game speed'), 'Logs whether game time runs at real speed.'],
     ]);

@@ -38,7 +38,7 @@ DEFAULTS = {
     "console": "series-s", "res": "1440", "dlss": "quality", "dlss_model": "fast", "framegen": 0,
     "texture_detail": "0", "stream_budget": 2200, "display": "borderless", "skip_intro": False,
     "key_layout": "liberty", "pipelines": "lazy", "workers": 4, "max_memory_gb": 32,
-    "keep_free_gb": 8, "fit_screen": True, "game_exe": "", "label": "play", "frame_rate": 30, "timer_check": True,
+    "keep_free_gb": 8, "fit_screen": False, "game_exe": "", "label": "play", "frame_rate": 30, "timer_check": True,
 }
 CHOICES = {
     "console": ("series-s", "series-x"), "res": ("1080", "1440", "1080to1440", "4k"),

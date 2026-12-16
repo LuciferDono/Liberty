@@ -6,18 +6,18 @@ const MIN_CAP_GB = 8;
 
 const DEFAULTS = {
   console: 'series-s', res: '1440', dlss: 'quality', dlss_model: 'fast', framegen: 0,
-  texture_detail: '0', stream_budget: 2200, display: 'borderless', skip_intro: false,
+  ray_tracing: 'on', sharp_textures: true, texture_detail: '0', stream_budget: 2200, display: 'borderless', skip_intro: false,
   key_layout: 'liberty', pipelines: 'lazy', workers: 4, max_memory_gb: 32,
-  keep_free_gb: 8, fit_screen: true, game_exe: '', label: 'play', frame_rate: 30, timer_check: true,
+  keep_free_gb: 8, fit_screen: false, game_exe: '', label: 'play', frame_rate: 30, timer_check: true,
   // New in the Electron launcher (the Python launcher ignores these).
   engine_path: '', prompts: 'auto', mnk_bindings: '', prepare_mode: 'fast',
   dev_show: false, dred: false, card_times: false, rust_log: '', card_budget: 0,
   input_script: '', dev_env: {}, extra_args: '',
 };
 const CHOICES = {
-  console: ['series-s', 'series-x'], res: ['1080', '1440', '1080to1440', '4k'],
+  console: ['series-s', 'series-x'], res: ['1080', '1440', '4k'],
   dlss: ['off', 'dlaa', 'quality', 'balanced', 'performance'], dlss_model: ['sharp', 'fast'],
-  framegen: [0, 2, 3, 4], texture_detail: ['0', '1', '2'], display: ['borderless', 'windowed'],
+  framegen: [0, 2, 3, 4], ray_tracing: ['on', 'off'], texture_detail: ['0', '1', '2'], display: ['borderless', 'windowed'],
   key_layout: ['liberty', 'engine'], pipelines: ['lazy', 'all'], frame_rate: [30, 40, 60],
   prompts: ['auto', 'keys', 'xbox', 'playstation'], prepare_mode: ['fast', 'balanced', 'full'],
   rust_log: ['', 'error', 'warn', 'info', 'debug', 'trace'],
@@ -57,10 +57,10 @@ const LARP_KEYS = [
   ['Aim', 'Right mouse'],
   ['Sprint', 'Shift'],
   ['Interact', 'E'],
-  ['Jump / climb', 'Space, X'],
-  ['Melee', 'X, Space'],
+  ['Jump / climb', 'Space'],
+  ['Melee', 'X'],
   ['Get in / out of a vehicle', 'F'],
-  ['Reload', 'R'],
+  ['Reload', 'Mouse4 (side button)'],
   ['Cover', 'Q'],
   ['Weapon wheel', 'Tab'],
   ['Camera', 'V'],
@@ -83,6 +83,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 function clean(raw) {
   const s = { ...DEFAULTS, dev_env: {} };
   if (isObj(raw)) {
+    if (raw.res === '1080to1440') raw = { ...raw, res: '1440' }; // an option this launcher no longer has
     for (const [k, v] of Object.entries(raw)) {
       if (!Object.hasOwn(DEFAULTS, k)) continue;
       if (Object.hasOwn(CHOICES, k)) {
@@ -147,10 +148,17 @@ function recommend(hw) {
     why.push(`${hw.gpu}: no NVIDIA RTX, so DLSS and frame generation are off.`);
   }
   s.framegen = fg;
+  // Fitting a 16:10 or 21:9 screen renders a wider picture: only for cards with room for it (an 8 GB card
+  // went from 30 fps and no crash to 23-28 fps and a GPU removal within 2.5 minutes with it on).
+  s.fit_screen = vram >= 12;
+  // On <12 GB VRAM cards, turning off ray tracing cuts GPU time ~40% (21.3 ms / ~44 real fps on RTX 5060 Laptop),
+  // making a smooth 40 real fps target achievable with headroom.
+  s.ray_tracing = vram < 12 ? 'off' : 'on';
   const f60 = t.frame_rate_60;
-  s.frame_rate = f60.families.includes(fam) && vram >= f60.min_vram_gb ? 60 : 30;
-  why.push(`Frame-rate limit ${s.frame_rate} real frames per second` +
-    (s.frame_rate === 60 ? ' (untested on cards like this one; set 30 if the game stops with a GPU error).' : '.'));
+  s.frame_rate = f60.families.includes(fam) && vram >= f60.min_vram_gb ? 60 : (s.ray_tracing === 'off' && vram >= 7 ? 40 : 30);
+  why.push(s.ray_tracing === 'off'
+    ? `Ray tracing off for ${fmtG(vram)} GB VRAM: ~40% faster GPU, targeting ${s.frame_rate} real fps.`
+    : `Ray tracing on, frame-rate limit ${s.frame_rate} real frames per second.`);
   const d = t.dlaa;
   if (fam && vram >= d.min_vram_gb && fam === d.family && ram >= d.min_ram_gb) {
     s.dlss = 'dlaa';
@@ -184,7 +192,7 @@ function makePaths(localAppData) {
 
 // ---------------------------------------------------------------- launch pieces
 const UPSCALE = { dlaa: 1.0, quality: 0.667, balanced: 0.58, performance: 0.5 };
-const RES = { 1080: '1080p', 1440: '1440p', '1080to1440': '1440p', '4k': '4k' };
+const RES = { 1080: '1080p', 1440: '1440p', '4k': '4k' };
 // Python's str(float): 1.0 prints as "1.0".
 const pyFloat = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
@@ -236,6 +244,8 @@ function buildEnv(s, o = {}) {
   e.LARP_FRAME_GENERATION = fg ? `${fg}x` : 'off';
   if (fg) e.LARP_FRAME_GENERATOR = 'dlss';
   if (s.skip_intro) e.LARP_SKIP_INTRO = '1';
+  if (s.ray_tracing === 'off') e.LARP_RT = 'off';
+  if (s.sharp_textures && s.dlss !== 'off') e.LARP_MIP_BIAS = 'auto';
   if (s.texture_detail !== '0') e.LARP_TEXTURE_DETAIL = s.texture_detail;
   if (s.key_layout === 'liberty') {
     const b = s.mnk_bindings || o.bindings;
@@ -285,6 +295,8 @@ function summary(s, fgMax = 4, o = {}) {
   const parts = [title + (s.console === 'series-x' ? ` at ${s.res}` : '')];
   parts.push(s.dlss === 'off' ? 'no DLSS' : `DLSS ${s.dlss}`);
   if (e.LARP_FRAME_GENERATION !== 'off') parts.push(`frame generation ${e.LARP_FRAME_GENERATION}`);
+  if (s.ray_tracing === 'off') parts.push('RT off');
+  if (s.frame_rate !== 30) parts.push(`${s.frame_rate} fps`);
   parts.push(s.key_layout === 'engine' ? 'engine keys' : 'Liberty keys', s.display,
     `pipelines ${s.pipelines}`, `memory cap ${s.max_memory_gb} GB`);
   return parts.join(', ') + '.';

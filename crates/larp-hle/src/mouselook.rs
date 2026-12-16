@@ -32,21 +32,31 @@ use larp_loader::callhook::{self, Regs};
 /// reached the frame interval but not the game's least step (the game then
 /// runs fast) shows in the log. Logs game ms per real ms every 30 s, and a
 /// warning when it stays above 1.15 for 3 s. A paused clock (menus) reads 0.
-pub fn clock_check(blake3_hex: &str, base: usize) {
+pub fn clock_check(blake3_hex: &str, base: usize) -> Option<ClockCheckGuard> {
     if !std::env::var("LARP_TIMER_LOG").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true")) {
-        return;
+        return None;
     }
     if blake3_hex != BUILD || base == 0 {
         tracing::info!("game clock check: not this build, off");
-        return;
+        return None;
     }
+    let stop = std::sync::Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    let worker_stop = stop.clone();
     let spawned = std::thread::Builder::new().name("liberty-clock-check".into()).spawn(move || {
         // SAFETY: `ENGINE_TIME_MS` lies in the mapped image of [`BUILD`] at `base`.
         let read = || unsafe { ((base + ENGINE_TIME_MS) as *const u32).read_volatile() };
         let (mut last_game, mut last_wall) = (read(), std::time::Instant::now());
         let (mut fast, mut n, mut sum_game, mut sum_wall) = (0u32, 0u32, 0u64, 0u64);
+        let (flag, cvar) = &*worker_stop;
         loop {
-            std::thread::sleep(std::time::Duration::from_secs(1));
+            let stopped = flag.lock().unwrap_or_else(|e| e.into_inner());
+            let (stopped, _) = cvar
+                .wait_timeout_while(stopped, std::time::Duration::from_secs(1), |s| !*s)
+                .unwrap_or_else(|e| e.into_inner());
+            if *stopped {
+                return;
+            }
+            drop(stopped);
             let (game, wall) = (read(), std::time::Instant::now());
             let dg = u64::from(game.wrapping_sub(last_game));
             let dw = wall.duration_since(last_wall).as_millis() as u64;
@@ -71,8 +81,30 @@ pub fn clock_check(blake3_hex: &str, base: usize) {
             }
         }
     });
-    if let Err(e) = spawned {
-        tracing::warn!(error = %e, "game clock check: no thread");
+    match spawned {
+        Ok(handle) => Some(ClockCheckGuard { stop, handle: Some(handle) }),
+        Err(e) => {
+            tracing::warn!(error = %e, "game clock check: no thread");
+            None
+        }
+    }
+}
+
+/// Stops and joins the clock-check thread when dropped, so it never reads the
+/// title's image after the loader is done with it.
+pub struct ClockCheckGuard {
+    stop: std::sync::Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for ClockCheckGuard {
+    fn drop(&mut self) {
+        let (flag, cvar) = &*self.stop;
+        *flag.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        cvar.notify_all();
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
     }
 }
 

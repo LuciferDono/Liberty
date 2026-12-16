@@ -400,6 +400,84 @@ pub(crate) fn apply() {
     }
 }
 
+/// Clears [`BIT`] from [`SETTING`] in this program's profile if present.
+fn clear_bit(api: &Api) -> Result<Option<(u32, u32)>, Refused> {
+    let path = std::env::current_exe().map_err(|e| format!("the program's path: {e}"))?;
+    let mut full = path.to_str().and_then(text).ok_or("the program's path does not fit an NVAPI string")?;
+
+    let mut handle: Handle = std::ptr::null_mut();
+    ok(unsafe { (api.create_session)(&mut handle) }, "NvAPI_DRS_CreateSession")?;
+    let session = Session { api, handle };
+    ok(unsafe { (api.load_settings)(session.handle) }, "NvAPI_DRS_LoadSettings")?;
+
+    let mut profile: Handle = std::ptr::null_mut();
+    let mut application = zeroed::<Application>();
+    application.version = crate::reflex::version::<Application>();
+    let found =
+        unsafe { (api.find_application_by_name)(session.handle, full.as_mut_ptr(), &mut profile, &mut *application) };
+    if found == EXECUTABLE_NOT_FOUND {
+        return Ok(None);
+    }
+    ok(found, "NvAPI_DRS_FindApplicationByName")?;
+
+    let mut setting = zeroed::<Setting>();
+    setting.version = crate::reflex::version::<Setting>();
+    let status = unsafe { (api.get_setting)(session.handle, profile, SETTING, &mut *setting) };
+    if status == SETTING_NOT_FOUND {
+        return Ok(None);
+    }
+    let before = match status {
+        0 if setting.kind == 0 => setting.current.dword,
+        0 => return Err(format!("the setting is of type {}, not a DWORD", setting.kind).into()),
+        _ => return Err(Refused { why: format!("NvAPI_DRS_GetSetting: status {status}"), status }),
+    };
+    let now = before & !BIT;
+    if now == before {
+        return Ok(None);
+    }
+    let mut setting = zeroed::<Setting>();
+    setting.version = crate::reflex::version::<Setting>();
+    setting.id = SETTING;
+    setting.current.dword = now;
+    ok(unsafe { (api.set_setting)(session.handle, profile, &mut *setting) }, "NvAPI_DRS_SetSetting")?;
+    ok(unsafe { (api.save_settings)(session.handle) }, "NvAPI_DRS_SaveSettings")?;
+    Ok(Some((before, now)))
+}
+
+/// `larp nvprofile --remove`: clears the shader-heap bit for this program's profile.
+pub fn remove_command() -> i32 {
+    if crate::host::on_wine() {
+        println!("NVIDIA driver profile: nothing to remove here (under Wine)");
+        return 3;
+    }
+    let api = match load() {
+        Ok(api) => api,
+        Err(why) => {
+            println!("NVIDIA driver profile: nothing to remove here ({why})");
+            return 3;
+        }
+    };
+    let path = std::env::current_exe().map_or_else(|_| "this program".to_owned(), |p| p.display().to_string());
+    match clear_bit(&api) {
+        Ok(None) => {
+            println!("NVIDIA driver profile: shader heap bit already clear for {path}");
+            0
+        }
+        Ok(Some((before, now))) => {
+            println!("NVIDIA driver profile: cleared shader heap bit for {path} ({SETTING:#010x}: {before:#010x} -> {now:#010x})");
+            0
+        }
+        Err(Refused { why, status }) if status == INVALID_USER_PRIVILEGE => {
+            println!("NVIDIA driver profile: clearing the shader heap setting needs administrator rights ({why})");
+            2
+        }
+        Err(Refused { why, .. }) => {
+            println!("NVIDIA driver profile: could not clear the shader heap setting ({why})");
+            1
+        }
+    }
+}
+
 /// `larp nvprofile`: [`ensure`], said in one line on standard output. The
 /// exit code: 0 the setting is set (now or before), 1 a step failed, 2 the
 /// write needs administrator rights, 3 nothing to do here (no NVIDIA

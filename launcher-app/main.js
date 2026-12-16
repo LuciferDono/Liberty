@@ -19,22 +19,10 @@ const resource = (packaged, dev) => (app.isPackaged ? path.join(process.resource
 const HELPER = () => resource('run-capped.ps1', path.join('build', 'run-capped.ps1'));
 const BUNDLED_SRC = () => resource(path.join('controls', 'liberty-bindings.ini'), path.join('..', 'launcher', 'controls', 'liberty-bindings.ini'));
 
-/** The bundled bindings file. A portable exe unpacks to a temp folder that vanishes on exit, so the game gets a stable copy. */
+/** The bundled bindings file, copied once to a stable user file the game (and F10 -> Controls) edits. */
 function BUNDLED_INI() {
   const src = BUNDLED_SRC();
-  if (!app.isPackaged || !S.isFile(src)) return src;
-  const dest = path.join(P.ROOT, 'liberty-bindings.default.ini');
-  try {
-    fs.mkdirSync(P.ROOT, { recursive: true });
-    // Keep edits made in game (F10 -> Controls saves this file): copy only when the
-    // bundled layout changed since the last copy (a new launcher build ships a new one).
-    // File times are no guide: the portable exe unpacks itself afresh at every start.
-    const mark = dest + '.bundled';
-    const sum = require('crypto').createHash('sha256').update(fs.readFileSync(src)).digest('hex');
-    const last = S.isFile(mark) ? fs.readFileSync(mark, 'utf8') : '';
-    if (!S.isFile(dest) || last !== sum) { fs.copyFileSync(src, dest); fs.writeFileSync(mark, sum); }
-    return dest;
-  } catch { return src; }
+  try { return S.syncBundledIni(src, path.join(P.ROOT, 'liberty-bindings.default.ini')); } catch { return src; }
 }
 
 function engineCandidates(s) {
@@ -154,7 +142,7 @@ async function prepareJob() {
 
 function startJob(kind, o) {
   const log = path.join(P.LOGS, `${o.logName}.log`);
-  fs.writeFileSync(log, o.header, 'latin1');
+  fs.writeFileSync(log, o.header, 'utf8');
   const out = fs.openSync(log, 'a');
   let pending = [];
   const flush = setInterval(() => { if (pending.length) { send({ type: 'log', kind, lines: pending }); pending = []; } }, 150);

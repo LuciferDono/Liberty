@@ -67,6 +67,17 @@ test('migration copies without deleting', () => {
   assert.deepEqual(S.migrateLegacy(root), []); assert.equal(S.migrationPending(root), false);
 });
 
+test('bundled bindings: copied once, updated only while unedited', () => {
+  const d = tmp(); const src = path.join(d, 'src.ini'); const dest = path.join(d, 'x', 'user.ini');
+  fs.writeFileSync(src, 'v1');
+  assert.equal(S.syncBundledIni(src, dest), dest); assert.equal(fs.readFileSync(dest, 'utf8'), 'v1');
+  fs.writeFileSync(src, 'v2'); S.syncBundledIni(src, dest);
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'v2', 'an unedited copy follows the bundled file');
+  fs.writeFileSync(dest, 'mine'); fs.writeFileSync(src, 'v3'); S.syncBundledIni(src, dest);
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'mine', 'an edited copy is kept');
+  assert.equal(S.syncBundledIni(path.join(d, 'none.ini'), dest), path.join(d, 'none.ini'));
+});
+
 test('last log parse', () => {
   const d = tmp();
   assert.equal(S.lastLog(d), null);

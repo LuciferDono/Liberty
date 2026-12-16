@@ -10,100 +10,97 @@ detects your PC and picks settings for it.
 copy of the game. It is not affiliated with or endorsed by the game's developer
 or publisher.
 
-## Known issue: GPU stops after a few minutes in the city
+## Measured performance & stability (RTX 5060 Laptop 8 GB, Ryzen 9 8945HX, 32 GB RAM)
 
-On the one PC tested so far (RTX 5060 Laptop 8 GB, driver 616.92), Liberty's
-engine lost the GPU device ("device removed", the game closes) 3 to 6 minutes
-after reaching the city in 9 of 9 runs with frame generation off. VODKA v0.7.0's
-own build ran 8 minutes on the same settings in 2 of 2 runs without it.
+All measurements use the same save, scripted input, Series S profile (`1280x720`
+internal via DLSS Quality Preset K), `fit_screen` off, and a shared shader cache:
 
-What was ruled out, one change at a time: the pipeline banner, the game-clock
-check, the Esc change, the DLSS model (K and M), the program's file name, the
-cache folder and the replacement shaders. A build of VODKA's exact source with
-only the rename also stopped, so the cause is not in Liberty's changes, and
-two clean VODKA runs may be chance. GPU crash data (DRED) recorded a hang, not
-a page fault. Reports from other PCs are welcome.
-
-## Compared with VODKA and larp
-
-Measured on one laptop (RTX 5060 Laptop 8 GB, Ryzen 9 8945HX, 32 GB RAM),
-2026-12-14: same save, same scripted input, Series S profile, DLSS at 0.667
-render scale, frame generation off, 30 fps limit. "City" means 5-second windows
-with more than 200 draws a frame. larp was not run on these settings, so it
-has no numbers in the measured rows.
-
-| | larp (06c7b85) | VODKA v0.7.0 | Liberty | Liberty vs VODKA |
+| Configuration | Real FPS (median / steady) | Displayed FPS | Present p99 | Stability |
 |---|---|---|---|---|
-| Render size when "quality" is chosen by name | 1280x720 | 960x544 (name ignored, fell back to performance) | 1280x720 | **+76% pixels** |
-| City frame rate, median | not measured | 30.0, 30.0 (2 runs) | 29.0 to 30.0 (7 runs) | about equal |
-| City frame rate, 5th percentile | not measured | 22.7, 25.9 | 19.9 to 25.2 | about equal |
-| City frame time, 99th percentile | not measured | 37.3, 38.5 ms (DLSS K) | 41.6 ms (K), 41.5 to 51.4 ms (M) | K now the default |
-| Peak memory committed | not measured | 19.5, 19.6 GB | 19.2 to 20.0 GB | equal |
-| Runs that lost the GPU in 10 min | not measured | 0 of 2 | 7 of 7 | worse (known issue) |
-| PC out of memory | possible | possible (69 GB committed seen with all pipelines at start) | not possible: hard cap per game process | launcher |
+| Stock VODKA v0.7.0 (no NVIDIA shader-heap profile, FG off) | 29.8 | 29.8 | 44.7 ms | Lost GPU (`0x887A0005`) at 2.8 min |
+| Liberty `x86-64-v3` + per-app `nvprofile` (RT on, FG off) | 30.0 (25.0 p5) | 30.0 | 39.3 ms | **Zero crashes (10 min full run)** |
+| Liberty `x86-64-v3` + `nvprofile` (`RT off`, 60 fps target, FG off) | 31.4 median / **43.5 steady** | **43.5** | 45.9 ms | **Zero crashes (5 min full run)** |
+| Liberty `x86-64-v3` + `nvprofile` (`RT off`, 40 fps cap, DLSS FG 3x) | 30.2 median / **37.7 steady** | **~113** | **30.9–33.1 ms** | **Zero crashes (5 min full run)** |
 
-The 30 fps limit caps both engines, so the frame-rate rows show headroom only
-through the low percentiles. At a 60 fps limit Liberty measured 22 to 41 fps in
-the city (2 runs, both lost the GPU).
+On 8 GB VRAM GPUs, `Series X` profiles (1440p/4K) overflow VRAM (~11–14 fps);
+`Series S` with **Ray Tracing Off** and **Sharp DLSS textures (`LARP_MIP_BIAS=auto`)**
+gives the best balance of visual clarity and smooth frame rates.
 
 ## What Liberty adds
 
-- **A launcher that reads your PC** (`launcher-app/`, Electron). GPU, VRAM, RAM
-  and CPU are detected and mapped to recommended settings (console profile,
-  DLSS mode, frame generation, texture detail, streaming budget). Also: game
-  folder and executable picking, shader and pipeline preparation, save
-  backups, and developer options (environment editor, GPU crash data, frame
-  timings, extra arguments). The tuning table was measured on one laptop so
-  far and is a starting point.
+- **A launcher that reads your PC** ([launcher-app/](launcher-app/), Electron).
+  Detects GPU, VRAM, RAM, and CPU to pick recommended settings (profile, DLSS,
+  ray tracing, frame generation, frame-rate limit, texture detail, streaming
+  budget), manages save backups, prepares shaders, and includes a Dev tools page.
 - **No out-of-memory crashes of the PC.** The game runs inside a Windows job
-  object with a hard memory cap, set at start so a margin of the PC's memory
-  always stays free. If the game ever needs more, only the game stops.
-- **Pipelines made as they are drawn** on PCs under 64 GB of RAM.
-- **DLSS mode names work** ("quality", "balanced"...), where VODKA silently
-  rendered at the performance size.
-- **Liberty's keyboard layout** from the original Liberty engine: Shift
-  sprints, E interacts, Space and X jump and melee, F gets in, R reloads, Q
-  covers, Ctrl crouches, P opens the game menu. Esc is Back in menus and opens
-  the game menu in the world. Hold Alt and move the mouse for the right stick
-  (lockpicking, hotwiring).
-- **Fills 16:10 and 21:9 screens.** The launcher asks for an output size with
-  the screen's shape (1920x1200 on a 16:10 screen), which starts the engine's
-  aspect patches; 16:9 screens keep the title's own size.
-- A small "shaders N left" line in the corner in place of the banner across
-  the top.
+  object with a hard memory cap, leaving a configurable margin free for Windows.
+- **Per-app NVIDIA stability fix & undo.** `liberty.exe nvprofile` sets the
+  enlarged shader-heap bit (`0x001abc0f = 0x40000000`) for `liberty.exe` alone
+  (fixing `0x887A0005` GPU hangs on NVIDIA drivers); `liberty.exe nvprofile --remove`
+  clears it.
+- **Ray Tracing toggle & Sharp DLSS textures.** Switch Ray Tracing Off in the
+  launcher (`LARP_RT=off`) to cut ~40% GPU time on 8 GB cards, with
+  `LARP_MIP_BIAS=auto` enabled by default when DLSS is active.
+- **PC-friendly controls** (`launcher/controls/liberty-bindings.ini`, copied to
+  `%LOCALAPPDATA%\Liberty\liberty-bindings.default.ini` without overwriting
+  in-game edits):
+  - `W A S D` move, `Shift` sprint / `A`, `Space` jump / climb, `X` melee,
+    `Mouse4` (side button) reload, `F` enter/exit vehicle, `Q` cover,
+    `Tab` weapon wheel, `Ctrl` crouch, `C` / `Mouse3` look behind, `CapsLock` focus,
+    `P` game menu, `Esc` Back in menus / Pause in the world.
+  - Flight: `Mouse1` / `Mouse2` throttle up / down, `W` / `S` pitch nose down / up,
+    `A` / `D` roll, `Q` / `E` yaw, `G` landing gear.
+  - Hold `Alt` + move mouse for right-stick minigames (lockpicking, hotwiring).
+- **8 GB-safe screen fitting & native `x86-64-v3` release builds.** `fit_screen`
+  defaults off under 12 GB VRAM to avoid ultrawide overhead, and release builds
+  target `x86-64-v3` with fat LTO and single codegen unit.
 
-Details and measurements are in `CHANGELOG-LIBERTY.md`.
+## Setup on a New PC
 
-## Requirements
+### 1. Prerequisites
+- **OS:** Windows 10/11 x64
+- **Hardware:** CPU with AVX2 (`x86-64-v3`), Direct3D 12 GPU with Shader Model 6.6 and mesh shaders
+- **Build tools:**
+  - [Rust](https://rustup.rs/) (toolchain pinned in `rust-toolchain.toml`) + Visual Studio C++ Build Tools
+  - DirectX Shader Compiler (`dxc.exe` from the Windows 10/11 SDK or Vulkan SDK) if compiling replacement shaders
+  - [Node.js 20+](https://nodejs.org/) (for building the Electron launcher)
 
-Windows 10/11 x64, a CPU with AVX2, a Direct3D 12 GPU with shader model 6.6
-and mesh shaders. To build: Rust (pinned in `rust-toolchain.toml`), the
-DirectX Shader Compiler for the replacement shaders, Node.js 20+ for the
-launcher.
-
-## Build
-
+### 2. Clone and Build
 ```powershell
-cargo build --release -p larp               # target\release\liberty.exe
-powershell -File scripts\get-runtimes.ps1   # Direct3D 12 Agility SDK and runtimes beside the exe
-cd launcher-app; npm install; npm run dist  # launcher-app\dist\Liberty Launcher.exe
+git clone https://github.com/LuciferDono/Liberty.git
+cd Liberty
+
+# 1. Build the engine (target\release\liberty.exe)
+cargo build --release -p larp
+
+# 2. Download Direct3D 12 Agility SDK runtimes beside liberty.exe
+powershell -ExecutionPolicy Bypass -File scripts\get-runtimes.ps1
+
+# 3. Build the portable launcher (launcher-app\dist\Liberty Launcher.exe)
+cd launcher-app
+npm install
+npm run dist
 ```
 
-The replacement shaders are not in this repository (see `NOTICE.md` and
-`docs/asset-policy.md`); without them the engine uses its own translations.
+### 3. Optional Runtimes & Replacement Shaders
+- **NVIDIA DLSS / Frame Generation:** Place NVIDIA Streamline DLLs (`sl.interposer.dll`, `sl.dlss_g.dll`, etc.) in `%LOCALAPPDATA%\Liberty\runtime\streamline` (or beside `liberty.exe`).
+- **Replacement shaders (optional):** This repository excludes decompiled replacement shaders (`docs/asset-policy.md`). Without `shader-replace\` beside `liberty.exe`, the engine uses its own runtime shader translations.
 
-DLSS and DLSS frame generation use NVIDIA Streamline: put its DLLs in
-`%LOCALAPPDATA%\Liberty\runtime\streamline`.
+### 4. One-Time NVIDIA Driver Fix (Recommended for NVIDIA GPUs)
+Run once in an **Administrator** PowerShell / Command Prompt to prevent `0x887A0005` (`DXGI_ERROR_DEVICE_REMOVED`) GPU hangs. This writes only a per-application profile for `liberty.exe` and affects no other game:
+```powershell
+.\target\release\liberty.exe nvprofile
+```
+To revert it later:
+```powershell
+.\target\release\liberty.exe nvprofile --remove
+```
 
-## Run
-
-Start `Liberty Launcher.exe`, choose your game folder and executable once,
-and press Play. Everything else (cache, saves, logs) lives under
-`%LOCALAPPDATA%\Liberty`, and saves are backed up before every start.
-`launcher\Liberty.cmd` is the older Python launcher, kept as a fallback.
-
-The engine's own options are the `LARP_*` environment variables and
-`settings.ini` keys documented in the source where each is read.
+### 5. First Launch
+1. Start `launcher-app\dist\Liberty Launcher.exe`.
+2. On **System**, choose your game folder and `.exe`, then click **Use recommended**.
+3. On **Shaders**, click **Prepare shaders** (`Fast` mode is quickest) to pre-translate shaders into `%LOCALAPPDATA%\Liberty\game\cache`.
+4. Return to **Play** and click **Play**. Saves, caches, and logs live in `%LOCALAPPDATA%\Liberty`, and saves are automatically backed up before every launch.
 
 ## Licence and attribution
 

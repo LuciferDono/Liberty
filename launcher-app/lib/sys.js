@@ -195,13 +195,29 @@ function migrateLegacy(root) {
   return done;
 }
 
+const sha256 = (file) => require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+/**
+ * Keeps `dest` (the copy the game reads) in step with the bundled `src` and returns the path to use.
+ * A copy the player edited in game is never overwritten; one still as last copied follows `src`.
+ */
+function syncBundledIni(src, dest) {
+  if (!isFile(src)) return src;
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const mark = `${dest}.bundled`;
+  const sum = sha256(src);
+  if (!isFile(dest)) { fs.copyFileSync(src, dest); fs.writeFileSync(mark, sum); return dest; }
+  const last = isFile(mark) ? fs.readFileSync(mark, 'utf8') : '';
+  if (last !== sum && sha256(dest) === last) { fs.copyFileSync(src, dest); fs.writeFileSync(mark, sum); }
+  return dest;
+}
+
 function lastLog(logs) {
   if (!isDir(logs)) return null;
   const found = fs.readdirSync(logs).filter((n) => /^liberty-.*\.log$/.test(n))
     .map((n) => ({ n, m: fs.statSync(path.join(logs, n)).mtimeMs })).sort((a, b) => a.m - b.m);
   if (!found.length) return null;
   const file = path.join(logs, found[found.length - 1].n);
-  const text = fs.readFileSync(file, 'latin1');
+  const text = fs.readFileSync(file, 'utf8');
   return { file, text, ...core.parseLogFooter(text), crash: core.crashLine(text) };
 }
 
@@ -252,6 +268,6 @@ function runCapped({ helper, exe, args, env, cwd, capGb, onLine }) {
 
 module.exports = {
   GB, stamp, exists, isFile, isDir, readRaw, loadSettings, saveSettings, detectHardware, listing, dirSize, listExes,
-  findSavesDir, saveInfo, backupSaves, listBackups, restoreSaves, migrationPending, migrateLegacy, lastLog, tailLines,
+  findSavesDir, saveInfo, backupSaves, listBackups, restoreSaves, migrationPending, migrateLegacy, syncBundledIni, lastLog, tailLines,
   runningGames, killTree, runCapped,
 };

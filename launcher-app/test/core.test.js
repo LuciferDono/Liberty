@@ -55,7 +55,9 @@ test('recommend', () => {
   assert.equal(s.dlss, 'dlaa'); assert.equal(s.framegen, 3);
   assert.equal(rec('NVIDIA GeForce RTX 5080', 16, 16)[0].dlss, 'quality');
   const fr = [['RTX 2060', 6], ['RTX 4060', 8], ['RTX 4070', 12], ['RTX 3080', 12], ['RTX 5090', 32], ['RX 7900', 20]].map(([g, v]) => rec(g, v, 32)[0].frame_rate);
-  assert.deepEqual(fr, [30, 30, 30, 30, 30, 30]);
+  assert.deepEqual(fr, [30, 40, 30, 30, 30, 30]);
+  assert.equal(rec('NVIDIA GeForce RTX 5060 Laptop GPU', 8, 32)[0].ray_tracing, 'off');
+  assert.equal(rec('NVIDIA GeForce RTX 4090', 24, 64)[0].ray_tracing, 'on');
   assert.equal(L.clean({ frame_rate: 45 }).frame_rate, 30); assert.equal(L.clean({ frame_rate: 60 }).frame_rate, 60);
   assert.equal(rec('Intel(R) UHD Graphics', 1, 16)[0].dlss, 'off');
   assert.deepEqual(L.fgChoices(hw('RTX 4060', 8, 16)), [0, 2]);
@@ -68,7 +70,7 @@ test('recommend', () => {
 });
 
 test('env and args', () => {
-  const s = { ...L.DEFAULTS, game_exe: 'G:\\x\\game.exe', console: 'series-x', res: '1080to1440', dlss: 'dlaa', framegen: 4,
+  const s = { ...L.DEFAULTS, game_exe: 'G:\\x\\game.exe', console: 'series-x', res: '1440', dlss: 'dlaa', framegen: 4,
     texture_detail: '2', skip_intro: true, display: 'windowed', workers: 6, stream_budget: 3000 };
   const e = env(s);
   assert.equal(e.LARP_RESOLUTION, '1440p'); assert.equal(e.LARP_UPSCALER, 'dlss'); assert.equal(e.LARP_UPSCALER_SCALE, '1.0');
@@ -80,6 +82,9 @@ test('env and args', () => {
   assert.equal(e.LARP_FRAME_RATE, '30'); assert.equal(e.LARP_TIMER_LOG, '1'); assert.equal(e.LARP_PROMPTS, 'auto');
   assert.deepEqual(['quality', 'balanced', 'performance'].map((d) => env({ ...s, dlss: d }).LARP_UPSCALER_SCALE), ['0.667', '0.58', '0.5']);
   assert.equal(env({ ...s, frame_rate: 60 }).LARP_FRAME_RATE, '60'); assert.ok(!('LARP_TIMER_LOG' in env({ ...s, timer_check: false })));
+  assert.equal(env({ ...s, ray_tracing: 'off' }).LARP_RT, 'off'); assert.ok(!('LARP_RT' in env({ ...s, ray_tracing: 'on' })));
+  assert.equal(env({ ...s, sharp_textures: true, dlss: 'quality' }).LARP_MIP_BIAS, 'auto');
+  assert.ok(!('LARP_MIP_BIAS' in env({ ...s, sharp_textures: false, dlss: 'quality' })));
   assert.equal(env(s, 2).LARP_FRAME_GENERATION, '2x'); // limited by the card
   assert.equal(env({ ...s, dlss_model: 'sharp' }).LARP_DLSS_PRESET, 'M'); assert.equal(e.LARP_DLSS_PRESET, 'K'); // K by default: smoother
   const off = env({ ...s, dlss: 'off', key_layout: 'engine', pipelines: 'all', console: 'series-s', texture_detail: '0' });
@@ -135,6 +140,7 @@ test('quoteArg', () => {
 });
 
 test('key table', () => {
+  assert.equal(L.clean({ res: '1080to1440' }).res, '1440');
   assert.ok(L.LARP_KEYS.some(([a, b]) => a === 'Esc' && b === 'Back in menus, pause menu in the world'));
 });
 
@@ -145,8 +151,11 @@ test('summary', () => {
 });
 
 test('fit to screen', () => {
+  assert.equal(L.DEFAULTS.fit_screen, false);
+  assert.equal(rec('NVIDIA GeForce RTX 5060 Laptop GPU', 8, 32)[0].fit_screen, false);
+  assert.equal(rec('NVIDIA GeForce RTX 4090', 24, 64)[0].fit_screen, true);
   assert.deepEqual([[2560, 1600], [1920, 1080], [3440, 1440], [1280, 800], [2560, 1440]].map(([w, h]) => L.fitResolution(w, h)), ['1920x1200', null, '3440x1440', '1280x800', null]);
-  const s = { ...L.DEFAULTS, game_exe: 'G:\\x\\game.exe' };
+  const s = { ...L.DEFAULTS, game_exe: 'G:\\x\\game.exe', fit_screen: true };
   assert.equal(L.buildEnv(s, { screen: [2560, 1600] }).LARP_RESOLUTION, '1920x1200');
   assert.ok(!('LARP_RESOLUTION' in L.buildEnv({ ...s, fit_screen: false }, { screen: [2560, 1600] })));
 });

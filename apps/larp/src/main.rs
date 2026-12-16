@@ -201,7 +201,11 @@ enum Command {
     /// administrator rights, 3 nothing to do here.
     // VILauncher reports the hyphenated spelling (#668).
     #[command(visible_alias = "nv-profile")]
-    Nvprofile,
+    Nvprofile {
+        /// Clear the shader-heap bit previously written for this program.
+        #[arg(long)]
+        remove: bool,
+    },
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -305,7 +309,11 @@ fn main() -> Result<()> {
             run::run(&exe, unimplemented, strict, execute, console, stream_budget, card_budget, &title_args)
         }
         Command::Config => show_config(),
-        Command::Nvprofile => std::process::exit(larp_hle::nvprofile::command()),
+        Command::Nvprofile { remove } => std::process::exit(if remove {
+            larp_hle::nvprofile::remove_command()
+        } else {
+            larp_hle::nvprofile::command()
+        }),
     }
 }
 
