@@ -71,7 +71,7 @@ const LARP_KEYS = [
   ['Accept / back in menus', 'Enter / Backspace'],
   ['Phone / d-pad', 'Arrow keys'],
   ['Lockpick, hotwire (right stick)', 'Hold Alt, move the mouse'],
-  ['Driving', 'W/S gas and brake, Space handbrake, H headlights, N horn'],
+  ['Driving', 'W/S gas and brake, Z handbrake, H headlights, N horn'],
   ['Engine menu', 'F10'],
 ];
 
